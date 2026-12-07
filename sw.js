@@ -1,6 +1,6 @@
 // Профсоюз: офлайн-оболочка и кэш обложек. Аудио не кэшируется.
-const V = 'pf-v1';
-const SHELL = ['./', 'index.html', 'app.js', 'data/library.js', 'logo.svg', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const V = 'pf-v3';
+const SHELL = ['./', 'index.html', 'app.js', 'data/library.js', 'data/friends.js', 'data/yandex.js', 'logo.svg', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== 'pf-img').map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Профсоюз</title>
-<meta name="claude:search" content="Профсоюз — музыкальный плеер для своих, ставится на телефон как приложение: каталог русскоязычных артистов с обложками и превью, поиск, любимое, подборки по ссылке, очередь и полноэкранный режим с размытой обложкой. Свои mp3 играют целиком, синхронный текст берётся из .lrc. Похож на Яндекс Музыку, Spotify и Looper.">
+<meta name="claude:search" content="Профсоюз — музыкальный плеер для своих, ставится на телефон как приложение: каталог русскоязычных артистов с обложками и превью, поиск, любимое, подборки по ссылке, волны по плейлистам друзей, очередь и полноэкранный режим с размытой обложкой. Свои mp3 играют целиком, синхронный текст берётся из .lrc. Похож на Яндекс Музыку, Spotify и Looper.">
 <meta name="theme-color" content="#121010">
 <link rel="icon" href="logo.svg">
 <link rel="manifest" href="manifest.webmanifest">
@@ -97,6 +97,20 @@ h2{font-size:22px;font-weight:700}
 .mood:hover{background:var(--bg3)}
 .mood[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .mood i{width:36px;height:36px;border-radius:50%;flex:none}
+.friends{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:16px}
+.fr{position:relative;border-radius:22px;overflow:hidden;text-align:left;background:var(--fc);color:#fff;aspect-ratio:16/10;isolation:isolate;transition:transform .2s}
+.fr:hover{transform:translateY(-2px)}
+.fr[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--fc)}
+.mos{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;z-index:-2}
+.mos img{width:100%;height:100%;object-fit:cover}
+.fr::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,color-mix(in srgb,var(--fc) 20%,transparent),color-mix(in srgb,var(--fc) 92%,#000) 78%)}
+.frb{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:12px;padding:16px}
+.frb>div{flex:1}
+.frb b{display:block;font:700 21px/1.1 var(--disp);letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frb span{display:block;font-size:13px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.av{flex:none;width:44px;height:44px;border-radius:50%;background:#fff;color:var(--fc);display:grid!important;place-items:center;font:900 20px var(--disp);opacity:1!important}
+.frp{flex:none;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.2);display:grid!important;place-items:center;opacity:1!important}
+.frp svg{width:18px;height:18px}
 /* ряды */
 .rowscroll{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(150px,176px);gap:18px;overflow-x:auto;padding-bottom:10px;scrollbar-width:thin;scroll-snap-type:x proximity}
 .card{text-align:left;scroll-snap-align:start}
@@ -176,6 +190,21 @@ input[type=range]:hover::-webkit-slider-runnable-track{background:linear-gradien
 .ya:hover{background:var(--bg3)}
 .ya b{width:18px;height:18px;border-radius:50%;background:#ffcc00;color:#111;display:grid;place-items:center;font-size:11px}
 .full .ya{background:rgba(255,255,255,.14);color:#fff;margin-top:14px}
+.ya[aria-pressed=true]{background:#ffcc00;color:#111}
+.yb b{width:22px;height:22px;border-radius:50%;border:2px solid currentColor;display:grid;place-items:center;font:800 12px/1 "Onest",sans-serif}
+.yb[aria-pressed=true]{color:#111;background:#ffcc00}
+.yb[aria-pressed=true] b{border-color:#111}
+.yap{position:fixed;right:16px;bottom:calc(100px + env(safe-area-inset-bottom,0px));z-index:15;width:min(460px,calc(100% - 32px));background:var(--bg2);border:1px solid var(--line);border-radius:20px;padding:12px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.yap[hidden]{display:none}
+.yah{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px;margin-bottom:10px}
+.yah b{width:24px;height:24px;border-radius:50%;background:#ffcc00;color:#111;display:grid;place-items:center;font-size:12px;flex:none}
+.yah span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.yah a{color:var(--mute);font-size:13px}
+.yah button{width:32px;height:32px;border-radius:50%;color:var(--mute)}
+.yah button:hover{background:var(--bg3);color:var(--ink)}
+.yap iframe{display:block;width:100%;height:180px;border:0;border-radius:12px;background:#fff}
+.yan{margin:8px 2px 0;font-size:13px;color:var(--mute);line-height:1.4}
+.full.open~.yap{z-index:25;bottom:24px}
 .install{height:46px;padding:0 18px;border-radius:999px;background:var(--red);color:#fff;font-weight:700;white-space:nowrap}
 .install[hidden]{display:none}
 .hint{position:fixed;left:12px;right:12px;bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--ink);color:var(--bg);border-radius:18px;padding:16px 18px;font-size:15px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
@@ -244,6 +273,7 @@ input[type=range]:hover::-webkit-slider-runnable-track{background:linear-gradien
 .drop{grid-template-columns:minmax(0,1fr)}
 }
 @media(min-width:821px){.prog-mini{display:none}}
+@media(max-width:820px){.yap{bottom:calc(140px + env(safe-area-inset-bottom,0px));right:12px;width:calc(100% - 24px)}.yap iframe{height:150px}}
 @media(max-width:520px){.tr{grid-template-columns:44px minmax(0,1fr) 40px;gap:10px;padding:6px 4px}.tr .no,.tr .dur{display:none}.tr img{width:44px;height:44px}.rowscroll{grid-auto-columns:minmax(132px,140px);gap:14px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -272,11 +302,12 @@ input[type=range]:hover::-webkit-slider-runnable-track{background:linear-gradien
         <button class="ib opt" id="bprev" aria-label="Предыдущий"></button>
         <button class="pp" id="bplay" aria-label="Играть"></button>
         <button class="ib" id="bnext" aria-label="Следующий"></button>
+        <button class="ib yb" id="bfull" aria-pressed="false" aria-label="Полная версия в Яндекс Музыке" title="Полная версия"><b>Я</b></button>
         <button class="ib opt" id="brep" aria-pressed="false" aria-label="Повтор" style="position:relative"></button>
       </div>
       <div class="prog"><span id="tcur">0:00</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Перемотка"><span id="tdur">0:00</span></div>
     </div>
-    <div class="p-right"><span class="badge" id="pbadge" hidden>Превью 30 с</span><a class="ya" id="pya" target="_blank" rel="noopener" hidden><b>Я</b>Целиком</a><button class="ib" id="bfav" aria-pressed="false" aria-label="В любимое"></button><button class="ib" id="bmute" aria-label="Звук"></button><input id="vol" type="range" min="0" max="100" value="80" aria-label="Громкость"></div>
+    <div class="p-right"><span class="badge" id="pbadge" hidden>Превью 30 с</span><button class="ib" id="bfav" aria-pressed="false" aria-label="В любимое"></button><button class="ib" id="bmute" aria-label="Звук"></button><input id="vol" type="range" min="0" max="100" value="80" aria-label="Громкость"></div>
   </footer>
   <nav class="tabs" id="tabs"></nav>
 </div>
@@ -287,19 +318,26 @@ input[type=range]:hover::-webkit-slider-runnable-track{background:linear-gradien
   <div class="fwrap">
     <div class="fleft">
       <div class="fart"><img id="fimg" src="logo.svg" alt=""><img class="stamp" src="logo.svg" alt=""></div>
-      <div><h2 id="ftitle"></h2><div class="fa" id="fartist"></div><a class="ya" id="fya" target="_blank" rel="noopener" hidden><b>Я</b>Слушать целиком в Яндекс Музыке</a></div>
+      <div><h2 id="ftitle"></h2><div class="fa" id="fartist"></div><button class="ya" id="fya" hidden><b>Я</b><span id="fyat">Слушать целиком</span></button></div>
       <div class="prog"><span id="fcur">0:00</span><input id="fseek" type="range" min="0" max="1000" value="0" aria-label="Перемотка"><span id="fdur">0:00</span></div>
       <div class="ctl" id="fctl"></div>
     </div>
     <div class="fright" id="fright"></div>
   </div>
 </section>
+<div class="yap" id="yap" hidden>
+  <div class="yah"><b>Я</b><span>Полная версия · Яндекс Музыка</span><a id="yaopen" target="_blank" rel="noopener">Открыть</a><button id="yaclose" aria-label="Выключить полные версии">✕</button></div>
+  <iframe id="yaf" title="Плеер Яндекс Музыки" allow="autoplay; encrypted-media" loading="lazy"></iframe>
+  <p class="yan" id="yan">Целиком играет, если в этом браузере выполнен вход в Яндекс с подпиской Плюс. Следующий трек — кнопкой ⏭ внизу.</p>
+</div>
 <div class="toast" id="toast"></div>
 <div class="hint" id="ioshint" hidden><button id="ioshide">Понятно</button>Чтобы поставить «Профсоюз» как приложение: нажмите «Поделиться» внизу Safari, затем «На экран Домой».</div>
 <input type="file" id="fpick" accept="audio/*,.lrc" multiple hidden>
 <input type="file" id="dpick" webkitdirectory multiple hidden>
 <audio id="au" preload="metadata"></audio>
 <script src="data/library.js"></script>
+<script src="data/friends.js"></script>
+<script src="data/yandex.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

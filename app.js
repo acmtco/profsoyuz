@@ -39,11 +39,25 @@ const cov = (t, s) => t && t.cover ? (t.cover.includes('{s}') ? t.cover.replaceA
 // «В ротации»: по одному-два главных трека от каждого артиста в порядке рейтинга
 const HOT = [...new Set(ARTISTS.flatMap(a => a.tracks.slice(0, a.i < 40 ? 2 : 1)))].slice(0, 80);
 const ALL = [...TR.values()];
+const YA = window.PROFSOYUZ_YA || {};
+const yaId = t => t && !t.mine ? YA[t.id.slice(1)] : null;
+/* ---------- друзья ---------- */
+const FCOL = ['#ff3d8b','#2c8cff','#7a2cff','#16b39a','#ff8a1f','#e5371f'];
+const FRIENDS = (window.PROFSOYUZ_FRIENDS || []).filter(f => f.tracks && f.tracks.length).map((f, fi) => {
+  const tracks = f.tracks.map(t => {
+    const id = 'i' + t.id;
+    if (!TR.has(id)) TR.set(id, {id, title:t.t, artist:t.a, album:t.al, year:t.y, cover:t.c, src:t.p, genre:t.g, dur:t.d, ex:t.e, preview:true});
+    return TR.get(id);
+  });
+  const top = [...tracks.reduce((m, t) => m.set(t.artist.split(/,| & | feat/)[0].trim(), (m.get(t.artist.split(/,| & | feat/)[0].trim()) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  const covers = [...new Set(tracks.map(t => t.cover))].slice(0, 4);
+  return {fi, name:f.name, color:f.color || FCOL[fi % FCOL.length], tracks, top, covers};
+});
 const GENRES = [...ALL.reduce((m, t) => m.set(t.genre, (m.get(t.genre)||0)+1), new Map())].filter(g => g[0] && g[1] > 25).sort((a,b) => b[1]-a[1]).map(g => g[0]);
 
 /* ---------- состояние ---------- */
 const store = {get:(k,d)=>{try{return JSON.parse(localStorage.getItem('pf:'+k)) ?? d}catch{return d}}, set:(k,v)=>localStorage.setItem('pf:'+k, JSON.stringify(v))};
-const S = {view:'home', arg:null, queue:[], qi:-1, shuffle:store.get('shuf',false), repeat:store.get('rep',0), favs:new Set(store.get('favs',[])), genre:null, q:'', mood:null};
+const S = {view:'home', arg:null, queue:[], qi:-1, shuffle:store.get('shuf',false), repeat:store.get('rep',0), favs:new Set(store.get('favs',[])), genre:null, q:'', mood:null, friend:null, full:store.get('full',false), yaOn:false};
 const MINE = new Map();
 const au = $('#au');
 au.volume = store.get('vol', 80)/100; $('#vol').value = Math.round(au.volume*100);
@@ -126,18 +140,23 @@ function render() {
     v.innerHTML = `
     <div class="wave" id="wave"><canvas id="wcv"></canvas><img class="wstamp" src="logo.svg" alt="">
       <div class="wc">
-        <h1>Волна</h1>
-        <p class="wsub">Бесконечный поток из ${ALL.length} треков. Выберите настроение или просто жмите.</p>
+        <h1 id="wh">${S.friend != null ? 'Волна · ' + esc(FRIENDS[S.friend].name) : 'Волна'}</h1>
+        <p class="wsub" id="wsubt">${S.friend != null ? friendSub(FRIENDS[S.friend]) : `Бесконечный поток из ${ALL.length} треков. Выберите настроение или просто жмите.`}</p>
         <button class="wbtn" id="wplay" aria-label="Играть волну">${ic(cur() && !au.paused ? 'pause' : 'play')}</button>
         <div class="wnow" id="wnow" ${cur() ? '' : 'hidden'}><img src="${esc(cov(cur(),100))}" alt=""><span>${esc(cur() ? cur().title + ' · ' + cur().artist : '')}</span></div>
       </div>
     </div>
     <div class="moods">${MOODS.map((m,i) => `<button class="mood" data-mood="${i}" aria-pressed="${S.mood===i}"><i style="background:${m.c}"></i>${m.n}</button>`).join('')}</div>
+    ${FRIENDS.length ? `<div class="sec"><div class="sechead"><h2>Волны друзей</h2></div><div class="friends">${FRIENDS.map(f => `<button class="fr" data-friend="${f.fi}" aria-pressed="${S.friend===f.fi}" style="--fc:${esc(f.color)}">
+      <div class="mos">${f.covers.map(c => `<img loading="lazy" src="${esc(c.replace('{s}','200').replace('{s}','200'))}" alt="">`).join('')}</div>
+      <div class="frb"><span class="av">${esc(f.name[0])}</span><div><b>${esc(f.name)}</b><span>Волна · ${esc(f.top.slice(0,3).join(', '))}</span></div><span class="frp">${ic('play')}</span></div>
+    </button>`).join('')}</div></div>` : ''}
     <div class="sec"><div class="sechead"><h2>В ротации</h2><button class="link" data-go="tracks">Все треки</button></div><div class="rowscroll">${HOT.slice(0,24).map(x => tcard(x,'hot')).join('')}</div></div>
     <div class="sec"><div class="sechead"><h2>Состав профсоюза</h2><button class="link" data-go="artists">Все ${ARTISTS.length}</button></div><div class="rowscroll">${ARTISTS.slice(0,24).map(acard).join('')}</div></div>
     ${fresh.length ? `<div class="sec"><div class="sechead"><h2>Свежее, 2025–2026</h2></div><div class="rowscroll">${fresh.map(x => tcard(x,'fresh')).join('')}</div></div>` : ''}
     <div class="sec"><div class="sechead"><h2>Топ по артистам</h2></div><div class="tl">${HOT.slice(0,20).map((x,i) => trackRow(x,i,'hot')).join('')}</div></div>`;
     $('#wplay').onclick = () => cur() ? toggle() : startWave(S.mood ?? 0);
+    if (S.friend != null) WAVE.target = FRIENDS[S.friend].color;
     startCanvas();
     tint(t);
   } else if (S.view === 'artists') {
@@ -209,16 +228,37 @@ const MOODS = [
   {n:'Свежее', c:'linear-gradient(135deg,#9dff3f,#1fb5a9)', f:t => t.year >= '2025'},
   {n:'Любимое', c:'linear-gradient(135deg,#e5371f,#7a0f0f)', f:t => S.favs.has(t.id)}
 ];
-function startWave(i) {
-  S.mood = i;
-  let arr = ALL.filter(MOODS[i].f);
-  if (!arr.length) { toast('Здесь пока пусто'); arr = ALL; }
-  arr = shuffleArr([...arr]);
+function spread(arr) {
   // чередуем артистов, чтобы подряд не шли два трека одного исполнителя
   for (let k = 1; k < arr.length; k++) if (arr[k].artist === arr[k-1].artist) { const j = arr.findIndex((x, m) => m > k && x.artist !== arr[k-1].artist); if (j > 0) [arr[k], arr[j]] = [arr[j], arr[k]]; }
+  return arr;
+}
+function runWave(arr) {
   CTX.wave = arr;
-  document.querySelectorAll('[data-mood]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.mood === i));
+  document.querySelectorAll('[data-mood]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.mood === S.mood));
+  document.querySelectorAll('[data-friend]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.friend === S.friend));
   const sh = S.shuffle; S.shuffle = false; playList(arr, 0); S.shuffle = sh;
+}
+function waveHead(title, sub) { const h = $('#wh'), w = $('#wsubt'); if (h) h.textContent = title; if (w) w.textContent = sub; }
+function startWave(i) {
+  S.mood = i; S.friend = null;
+  let arr = ALL.filter(MOODS[i].f);
+  if (!arr.length) { toast('Здесь пока пусто'); arr = ALL; }
+  waveHead(i ? 'Волна · ' + MOODS[i].n : 'Волна', `Бесконечный поток из ${ALL.length} треков. Выберите настроение или просто жмите.`);
+  runWave(spread(shuffleArr([...arr])));
+}
+function friendSub(f) { return `Что сейчас слушает ${f.name}: ${f.top.slice(0, 4).join(', ')} и похожее.`; }
+function friendWave(fi) {
+  const f = FRIENDS[fi]; S.friend = fi; S.mood = null;
+  // 70% — треки друга, 30% — другие песни его любимых артистов из каталога
+  const own = new Set(f.tracks.map(t => t.id)), fav = new Set(f.top.slice(0, 25).map(a => a.toLowerCase()));
+  const extra = shuffleArr(ALL.filter(t => !own.has(t.id) && fav.has(t.artist.split(/,| & | feat/)[0].trim().toLowerCase()))).slice(0, Math.round(f.tracks.length * .43));
+  const mine = shuffleArr([...f.tracks]), out = [];
+  while (mine.length || extra.length) { for (let k = 0; k < 2 && mine.length; k++) out.push(mine.pop()); if (extra.length) out.push(extra.pop()); }
+  WAVE.target = f.color;
+  waveHead('Волна · ' + f.name, friendSub(f));
+  $('#wave')?.scrollIntoView({block:'nearest', behavior:'smooth'});
+  runWave(spread(out));
 }
 const WAVE = {target:'#e5371f', rgb:[229,55,31], raf:0};
 function startCanvas() {
@@ -269,7 +309,7 @@ function startCanvas() {
 const tintCache = new Map();
 function tint(t, el) {
   el = el || $('#wave'); if (!el || !t || !t.cover) return;
-  const apply = c => { if (el.id === 'wave') { WAVE.target = c; document.documentElement.style.setProperty('--dyn', c); } else el.style.background = c; };
+  const apply = c => { if (el.id === 'wave') { if (S.friend == null) WAVE.target = c; document.documentElement.style.setProperty('--dyn', c); } else el.style.background = c; };
   if (tintCache.has(t.cover)) return apply(tintCache.get(t.cover));
   const img = new Image(); img.crossOrigin = 'anonymous';
   img.onload = () => {
@@ -304,6 +344,10 @@ function playList(arr, i) {
 function load(autoplay) {
   const t = cur(); if (!t) return;
   if (objUrl) { URL.revokeObjectURL(objUrl); objUrl = null; }
+  const ya = S.full ? yaId(t) : null;
+  S.yaOn = !!ya;
+  showYa(t, ya);
+  if (ya) { au.pause(); au.removeAttribute('src'); au.load(); lyrics = null; paint(); return; }
   au.src = t.blob ? (objUrl = URL.createObjectURL(t.blob)) : t.src;
   lyrics = parseLrc(t.lrc); lastLine = -1;
   if (autoplay) au.play().catch(() => toast('Не удалось включить трек'));
@@ -312,7 +356,30 @@ function load(autoplay) {
     navigator.mediaSession.metadata = new MediaMetadata({title:t.title, artist:t.artist, album:t.album || 'Профсоюз', artwork:[{src:cov(t,512), sizes:'512x512'}]});
   }
 }
-function toggle() { if (!cur()) return playList(HOT, 0); au.paused ? au.play() : au.pause(); }
+function toggle() { if (!cur()) return playList(HOT, 0); if (S.yaOn) return toast('Пауза и звук — в плеере Яндекса'); au.paused ? au.play() : au.pause(); }
+function showYa(t, ya) {
+  const p = $('#yap');
+  p.hidden = !S.full;
+  $('#yaopen').href = 'https://music.yandex.ru/search?text=' + encodeURIComponent(t ? t.artist + ' ' + t.title : '');
+  if (!S.full) { $('#yaf').removeAttribute('src'); return; }
+  if (ya) {
+    const [tid, aid] = ya.split(':');
+    const src = `https://music.yandex.ru/iframe/track/${tid}/${aid}`;
+    if ($('#yaf').getAttribute('src') !== src) $('#yaf').src = src;
+    $('#yaf').hidden = false;
+    $('#yaopen').href = `https://music.yandex.ru/album/${aid}/track/${tid}`;
+    $('#yan').textContent = 'Целиком играет, если в этом браузере выполнен вход в Яндекс с подпиской Плюс. Следующий трек — кнопкой ⏭ внизу.';
+  } else {
+    $('#yaf').hidden = true; $('#yaf').removeAttribute('src');
+    $('#yan').textContent = t && t.mine ? 'Это ваш файл, он и так играет целиком.' : 'Этого трека в Яндексе не нашлось, играет превью.';
+  }
+}
+function setFull(on) {
+  S.full = on; store.set('full', on);
+  if (cur()) load(on ? false : true); else showYa(null, null);
+  paintButtons();
+  toast(on ? 'Полные версии через Яндекс Музыку' : 'Снова превью 30 секунд');
+}
 function step(d) {
   if (!S.queue.length) return;
   if (d < 0 && au.currentTime > 3) { au.currentTime = 0; return; }
@@ -328,9 +395,8 @@ au.onerror = () => { if (au.src) { toast('Трек недоступен, пер�
 function paint() {
   const t = cur(); if (!t) return;
   $('#pimg').src = cov(t, 120); $('#ptitle').textContent = t.title; $('#partist').textContent = t.artist;
-  $('#pbadge').hidden = !t.preview;
-  const yurl = 'https://music.yandex.ru/search?text=' + encodeURIComponent(t.artist + ' ' + t.title);
-  for (const id of ['#pya', '#fya']) { const a = $(id); a.href = yurl; a.hidden = !!t.mine; }
+  $('#pbadge').hidden = !t.preview || S.yaOn;
+  $('#fya').hidden = !!t.mine;
   $('#fimg').src = cov(t, 800); $('#fblur').style.backgroundImage = `url("${cov(t, 300)}")`;
   $('#ftitle').textContent = t.title; $('#fartist').textContent = t.artist;
   document.title = `${t.title} · ${t.artist} — Профсоюз`;
@@ -349,6 +415,7 @@ function paintButtons() {
   $('#bfav').innerHTML = ic('fav', f ? 'currentColor' : 'none'); $('#bfav').setAttribute('aria-pressed', !!f);
   $('#fctl').innerHTML = `<button class="ib" data-a="shuf" aria-pressed="${S.shuffle}" aria-label="Перемешать">${ic('shuf')}</button><button class="ib" data-a="prev" aria-label="Предыдущий">${ic('prev')}</button><button class="pp" data-a="play" aria-label="Играть или пауза">${ic(p ? 'play' : 'pause')}</button><button class="ib" data-a="next" aria-label="Следующий">${ic('next')}</button><button class="ib" data-a="fav" aria-pressed="${!!f}" aria-label="В любимое">${ic('fav', f ? 'currentColor' : 'none')}</button>`;
   $('#fclose').innerHTML = ic('down');
+  $('#bfull').setAttribute('aria-pressed', S.full); $('#fya').setAttribute('aria-pressed', S.full); $('#fyat').textContent = S.full ? 'Полные версии включены' : 'Слушать целиком';
 }
 function paintRight() {
   const fr = $('#fright'), t = cur();
@@ -383,6 +450,9 @@ $('#bplay').onclick = toggle; $('#bnext').onclick = () => step(1); $('#bprev').o
 $('#bshuf').onclick = () => { S.shuffle = !S.shuffle; store.set('shuf', S.shuffle); if (S.shuffle && S.queue.length) { const c = S.queue.splice(S.qi, 1)[0]; shuffleArr(S.queue); S.queue.unshift(c); S.qi = 0; } paintButtons(); paintRight(); toast(S.shuffle ? 'Перемешано' : 'По порядку'); };
 $('#brep').onclick = () => { S.repeat = (S.repeat + 1) % 3; store.set('rep', S.repeat); paintButtons(); toast(['Без повтора','Повтор очереди','Повтор трека'][S.repeat]); };
 $('#bfav').onclick = () => cur() && fav(cur().id);
+$('#bfull').onclick = () => setFull(!S.full);
+$('#fya').onclick = () => setFull(!S.full);
+$('#yaclose').onclick = () => setFull(false);
 $('#pnow').onclick = () => cur() && openFull(true);
 $('#fclose').onclick = () => openFull(false);
 $('#fctl').onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'play') toggle(); if (a === 'next') step(1); if (a === 'prev') step(-1); if (a === 'shuf') $('#bshuf').click(); if (a === 'fav') $('#bfav').click(); };
@@ -433,6 +503,7 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
   const a = e.target.closest('[data-artist]'); if (a) return go('artist', +a.dataset.artist);
   const md = e.target.closest('[data-mood]'); if (md) return startWave(+md.dataset.mood);
+  const fd = e.target.closest('[data-friend]'); if (fd) return friendWave(+fd.dataset.friend);
   const gn = e.target.closest('[data-genre]'); if (gn) { S.genre = gn.dataset.genre || null; return render(); }
   const p = e.target.closest('[data-play]');
   if (p && !p.closest('#fright')) {
