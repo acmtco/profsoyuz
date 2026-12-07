@@ -1,0 +1,35 @@
+name: Плейлисты друзей
+
+on:
+  schedule:
+    - cron: "0 3 * * *"   # каждый день в 06:00 по Москве
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency: sync-friends
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Забрать новые лайки из Яндекс Музыки
+        run: python tools/sync_friends.py && python tools/build.py
+      - name: Сохранить и пересобрать сайт
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then echo "Новых треков нет"; exit 0; fi
+          git commit -m "Новые треки друзей $(date +%F)"
+          git push
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
