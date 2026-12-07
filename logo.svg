@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Профсоюз">
+  <defs>
+    <path id="ring" d="M120,120 m-92,0 a92,92 0 1,1 184,0 a92,92 0 1,1 -184,0"/>
+  </defs>
+  <circle cx="120" cy="120" r="116" fill="#e5371f"/>
+  <circle cx="120" cy="120" r="106" fill="none" stroke="#f1ece3" stroke-width="2.5"/>
+  <circle cx="120" cy="120" r="74" fill="none" stroke="#f1ece3" stroke-width="2.5"/>
+  <text font-family="Unbounded, Arial Black, sans-serif" font-weight="700" font-size="19" letter-spacing="3.2" fill="#f1ece3">
+    <textPath href="#ring" startOffset="0">ПРОФСОЮЗ ✦ МУЗЫКА ДЛЯ СВОИХ ✦ ВСЕ ЗА ОДНОГО ✦</textPath>
+  </text>
+  <g fill="#f1ece3">
+    <rect x="78" y="78" width="84" height="14" rx="3"/>
+    <rect x="78" y="78" width="16" height="84" rx="3"/>
+    <rect x="146" y="78" width="16" height="84" rx="3"/>
+    <rect x="101" y="118" width="9" height="44" rx="4.5"/>
+    <rect x="115.5" y="102" width="9" height="60" rx="4.5"/>
+    <rect x="130" y="130" width="9" height="32" rx="4.5"/>
+  </g>
+</svg>
