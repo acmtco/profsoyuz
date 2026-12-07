@@ -46,7 +46,8 @@ const FCOL = ['#ff3d8b','#2c8cff','#7a2cff','#16b39a','#ff8a1f','#e5371f'];
 const FRIENDS = (window.PROFSOYUZ_FRIENDS || []).filter(f => f.tracks && f.tracks.length).map((f, fi) => {
   const tracks = f.tracks.map(t => {
     const id = 'i' + t.id;
-    if (!TR.has(id)) TR.set(id, {id, title:t.t, artist:t.a, album:t.al, year:t.y, cover:t.c, src:t.p, genre:t.g, dur:t.d, ex:t.e, preview:true});
+    if (!TR.has(id)) TR.set(id, {id, title:t.t, artist:t.a, album:t.al, year:t.y, cover:t.c, src:t.p, genre:t.g, dur:t.d, ex:t.e, preview:true, added:t.added});
+    else if (t.added && !TR.get(id).added) TR.get(id).added = t.added;
     return TR.get(id);
   });
   const top = [...tracks.reduce((m, t) => m.set(t.artist.split(/,| & | feat/)[0].trim(), (m.get(t.artist.split(/,| & | feat/)[0].trim()) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]).map(x => x[0]);
@@ -57,10 +58,50 @@ const GENRES = [...ALL.reduce((m, t) => m.set(t.genre, (m.get(t.genre)||0)+1), n
 
 /* ---------- состояние ---------- */
 const store = {get:(k,d)=>{try{return JSON.parse(localStorage.getItem('pf:'+k)) ?? d}catch{return d}}, set:(k,v)=>localStorage.setItem('pf:'+k, JSON.stringify(v))};
-const S = {view:'home', arg:null, queue:[], qi:-1, shuffle:store.get('shuf',false), repeat:store.get('rep',0), favs:new Set(store.get('favs',[])), genre:null, q:'', mood:null, friend:null, full:store.get('full',false), yaOn:false};
+let ME = store.get('me', null);
+const favKey = () => ME && ME !== 'guest' ? 'favs:' + ME : 'favs';
+const S = {view:'home', arg:null, queue:[], qi:-1, shuffle:store.get('shuf',false), repeat:store.get('rep',0), favs:new Set(store.get(favKey(),[])), genre:null, q:'', mood:null, friend:null, full:store.get('full',false), yaOn:false};
 const MINE = new Map();
 const au = $('#au');
 au.volume = store.get('vol', 80)/100; $('#vol').value = Math.round(au.volume*100);
+
+const sources = n => ['Аделина', 'Самир'].includes(n); // их лайки обновляются каждое утро
+function saveFavs() { store.set(favKey(), [...S.favs]); }
+
+/* ---------- профили ---------- */
+const meFriend = () => FRIENDS.find(f => f.name === ME);
+function syncMyFavs(first) {
+  const f = meFriend(); if (!f) return;
+  const k = 'seenT:' + ME, seen = new Set(store.get(k, []));
+  const fresh = f.tracks.filter(t => !seen.has(t.id));
+  if (first) S.favs = new Set([...f.tracks.map(t => t.id), ...S.favs]);
+  else if (fresh.length) { S.favs = new Set([...fresh.map(t => t.id), ...S.favs]); setTimeout(() => toast(`${fresh.length} ${plural(fresh.length, 'новый трек', 'новых трека', 'новых треков')} в Любимом`), 900); }
+  saveFavs(); store.set(k, f.tracks.map(t => t.id));
+}
+const plural = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c;
+function setMe(name) {
+  ME = name; store.set('me', name);
+  const had = store.get(favKey(), null);
+  S.favs = new Set(had || []);
+  if (name !== 'guest') syncMyFavs(!had);
+  S.friend = null; S.mood = null;
+  $('#who').hidden = true; document.body.classList.remove('locked');
+  paintMe(); renderNav(); render();
+  if (name !== 'guest') toast('Привет, ' + name + '!');
+}
+function paintMe() {
+  const f = meFriend(), b = $('#mebtn');
+  b.hidden = !ME;
+  b.style.setProperty('--fc', f ? f.color : 'var(--bg3)');
+  $('#meav').textContent = f ? f.name[0] : '?';
+  $('#mename').textContent = f ? f.name : 'Гость';
+}
+function showWho() {
+  $('#whogrid').innerHTML = FRIENDS.map(f => `<button class="whoc" data-me="${esc(f.name)}" style="--fc:${esc(f.color)}">
+    <div class="mos">${f.covers.map(c => `<img src="${esc(c.replaceAll('{s}','200'))}" alt="">`).join('')}</div>
+    <span class="whoav">${esc(f.name[0])}</span><b>${esc(f.name)}</b><span class="whot">${esc(f.top.slice(0,3).join(', '))}</span></button>`).join('');
+  $('#who').hidden = false; document.body.classList.add('locked');
+}
 
 /* ---------- локальные файлы: IndexedDB ---------- */
 const DB = new Promise(res => {
@@ -121,7 +162,7 @@ function go(view, arg) { S.view = view; S.arg = arg; if (view !== 'tracks') { S.
 /* ---------- куски разметки ---------- */
 const trackRow = (t, i, ctx) => `<div class="tr${cur()===t?' on':''}" role="button" tabindex="0" data-play="${esc(t.id)}" data-ctx="${ctx}">
   <span class="no">${i+1}</span><img loading="lazy" src="${esc(cov(t,100))}" alt="">
-  <div><div class="tt">${esc(t.title)}</div><div class="ta">${t.ex?'<span class="e">E</span>':''}${esc(t.artist)}</div></div>
+  <div><div class="tt">${t.added && Date.now() - Date.parse(t.added) < 7*864e5 && S.view === 'favs' ? '<span class="new">новое</span>' : ''}${esc(t.title)}</div><div class="ta">${t.ex?'<span class="e">E</span>':''}${esc(t.artist)}</div></div>
   <span class="tal">${esc(t.album || '')}</span>
   <button class="heart" data-fav="${esc(t.id)}" aria-pressed="${S.favs.has(t.id)}" aria-label="В любимое">${ic('fav', S.favs.has(t.id)?'currentColor':'none')}</button>
   <span class="dur">${t.mine ? '' : ms(t.dur)}</span></div>`;
@@ -147,9 +188,9 @@ function render() {
       </div>
     </div>
     <div class="moods">${MOODS.map((m,i) => `<button class="mood" data-mood="${i}" aria-pressed="${S.mood===i}"><i style="background:${m.c}"></i>${m.n}</button>`).join('')}</div>
-    ${FRIENDS.length ? `<div class="sec"><div class="sechead"><h2>Волны друзей</h2></div><div class="friends">${FRIENDS.map(f => `<button class="fr" data-friend="${f.fi}" aria-pressed="${S.friend===f.fi}" style="--fc:${esc(f.color)}">
+    ${FRIENDS.length ? `<div class="sec"><div class="sechead"><h2>Волны друзей</h2></div><div class="friends">${[...FRIENDS].sort((a, b) => (b.name === ME) - (a.name === ME)).map(f => `<button class="fr" data-friend="${f.fi}" aria-pressed="${S.friend===f.fi}" style="--fc:${esc(f.color)}">
       <div class="mos">${f.covers.map(c => `<img loading="lazy" src="${esc(c.replace('{s}','200').replace('{s}','200'))}" alt="">`).join('')}</div>
-      <div class="frb"><span class="av">${esc(f.name[0])}</span><div><b>${esc(f.name)}</b><span>Волна · ${esc(f.top.slice(0,3).join(', '))}</span></div><span class="frp">${ic('play')}</span></div>
+      <div class="frb"><span class="av">${esc(f.name[0])}</span><div><b>${f.name === ME ? 'Моя волна' : esc(f.name)}</b><span>${f.name === ME ? '' : 'Волна · '}${esc(f.top.slice(0,3).join(', '))}</span></div><span class="frp">${ic('play')}</span></div>
     </button>`).join('')}</div></div>` : ''}
     <div class="sec"><div class="sechead"><h2>В ротации</h2><button class="link" data-go="tracks">Все треки</button></div><div class="rowscroll">${HOT.slice(0,24).map(x => tcard(x,'hot')).join('')}</div></div>
     <div class="sec"><div class="sechead"><h2>Состав профсоюза</h2><button class="link" data-go="artists">Все ${ARTISTS.length}</button></div><div class="rowscroll">${ARTISTS.slice(0,24).map(acard).join('')}</div></div>
@@ -187,7 +228,7 @@ function render() {
     if ($('#clr')) $('#clr').onclick = () => { if (confirm('Удалить все свои файлы из «Профсоюза»?')) { for (const id of MINE.keys()) dbDel(id); MINE.clear(); go('mine'); } };
   } else if (S.view === 'favs') {
     const arr = list('favs', [...S.favs].map(id => TR.get(id) || MINE.get(id)).filter(Boolean));
-    v.innerHTML = `<h1>Любимое</h1>${arr.length ? `<div class="t-actions" style="margin:20px 0"><button class="btn" style="background:var(--ink);color:var(--bg)" id="fplay">${ic('play')}Слушать всё</button></div><div class="tl">${arr.map((t,i) => trackRow(t,i,'favs')).join('')}</div>` : '<p class="empty">Нажмите на сердце у любого трека, и он окажется здесь.</p>'}`;
+    v.innerHTML = `<h1>${meFriend() ? 'Любимое · ' + esc(ME) : 'Любимое'}</h1>${meFriend() && sources(ME) ? '<p class="lead">Каждое утро сюда сами добавляются новые лайки из Яндекс Музыки.</p>' : ''}${arr.length ? `<div class="t-actions" style="margin:20px 0"><button class="btn" style="background:var(--ink);color:var(--bg)" id="fplay">${ic('play')}Слушать всё</button></div><div class="tl">${arr.map((t,i) => trackRow(t,i,'favs')).join('')}</div>` : '<p class="empty">Нажмите на сердце у любого трека, и он окажется здесь.</p>'}`;
     if ($('#fplay')) { $('#fplay').onclick = () => playList(arr, 0); $('#fplay').insertAdjacentHTML('afterend', '<button class="btn" style="background:var(--bg2);color:var(--ink)" id="fshare">Поделиться подборкой</button>'); $('#fshare').onclick = () => shareMix(arr); }
   } else if (S.view === 'mix') {
     const arr = list('mix', S.arg.ids.map(id => TR.get('i' + id)).filter(Boolean));
@@ -195,7 +236,7 @@ function render() {
     <div class="mixhead"><button class="btn" style="background:var(--ink);color:var(--bg)" id="mplay">${ic('play')}Слушать</button><button class="btn" style="background:var(--bg2);color:var(--ink)" id="msave">${ic('fav')}Всё в любимое</button></div>
     <div class="tl">${arr.map((t,i) => trackRow(t,i,'mix')).join('')}</div>`;
     $('#mplay').onclick = () => arr.length && playList(arr, 0);
-    $('#msave').onclick = () => { arr.forEach(t => S.favs.add(t.id)); store.set('favs', [...S.favs]); renderNav(); render(); toast('Сохранено в любимое'); };
+    $('#msave').onclick = () => { arr.forEach(t => S.favs.add(t.id)); saveFavs(); renderNav(); render(); toast('Сохранено в любимое'); };
   }
 }
 function lazyRows(el, arr, ctx) {
@@ -463,7 +504,7 @@ $('#fright').onclick = e => {
 function openFull(on) { $('#full').classList.toggle('open', on); if (on) { paintRight(); lastLine = -1; au.ontimeupdate(); } }
 function fav(id) {
   S.favs.has(id) ? S.favs.delete(id) : S.favs.add(id);
-  store.set('favs', [...S.favs]);
+  saveFavs();
   document.querySelectorAll(`[data-fav="${CSS.escape(id)}"]`).forEach(b => { const f = S.favs.has(id); b.setAttribute('aria-pressed', f); b.innerHTML = ic('fav', f ? 'currentColor' : 'none'); });
   paintButtons(); renderNav(); toast(S.favs.has(id) ? 'Добавлено в любимое' : 'Убрано из любимого');
   if (S.view === 'favs') render();
@@ -503,6 +544,7 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
   const a = e.target.closest('[data-artist]'); if (a) return go('artist', +a.dataset.artist);
   const md = e.target.closest('[data-mood]'); if (md) return startWave(+md.dataset.mood);
+  const wm = e.target.closest('[data-me]'); if (wm) return setMe(wm.dataset.me);
   const fd = e.target.closest('[data-friend]'); if (fd) return friendWave(+fd.dataset.friend);
   const gn = e.target.closest('[data-genre]'); if (gn) { S.genre = gn.dataset.genre || null; return render(); }
   const p = e.target.closest('[data-play]');
@@ -532,6 +574,10 @@ if ('mediaSession' in navigator) {
   ms_.setActionHandler('nexttrack', () => step(1)); ms_.setActionHandler('previoustrack', () => step(-1));
 }
 
+$('#mebtn').onclick = showWho;
+$('#whoguest').onclick = () => setMe('guest');
+paintMe();
+if (!ME) showWho(); else if (ME !== 'guest') syncMyFavs(false);
 renderNav(); paintButtons();
 if (!ARTISTS.length) $('#view').innerHTML = '<p class="empty">Библиотека не найдена: рядом с index.html должна лежать папка data с library.js.</p>';
 else if (!readHash()) render();
